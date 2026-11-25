@@ -1,0 +1,7 @@
+transformers==5.4.0
+numpy==2.2.3
+pandas==3.0.2
+matplotlib==3.10.1
+scipy==1.16.1
+Pillow>=11.1,<13
+ipykernel==7.4.0
