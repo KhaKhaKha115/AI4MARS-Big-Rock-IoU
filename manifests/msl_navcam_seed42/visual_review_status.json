@@ -1,0 +1,18 @@
+{
+  "review_date": "2026-11-25",
+  "reviewer": "Codex visual inspection",
+  "split": "train",
+  "samples_reviewed": 24,
+  "pages_reviewed": 4,
+  "selection": "8 highest labeled-rock fractions, 8 other random rock examples, 8 random non-rock examples; seed 42",
+  "alignment": "No systematic image/mask shift or rotation was apparent in these samples.",
+  "annotation_limitations": [
+    "Annotations are sparse polygons; dark mask regions are ignored, not background.",
+    "Some big-rock polygons cover broad bedrock-like surfaces rather than isolated rocks.",
+    "Some terrain polygons appear to overlap rover hardware or ambiguous dark regions.",
+    "Rock percentage in preview titles is a fraction of labeled pixels, not full-image coverage."
+  ],
+  "decision": "Retain original labels and the frozen split; document source annotation noise rather than introduce an unvalidated filter.",
+  "labels_modified": false,
+  "scope_limit": "A 24-image training sample checks gross alignment and annotation characteristics; it does not certify every annotation or expert-test mask."
+}

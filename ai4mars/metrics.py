@@ -43,4 +43,4 @@ def compare_with_baseline(candidate, baseline):
     deltas = {key: candidate[key] - baseline[key] if candidate.get(key) is not None and baseline.get(key) is not None else None for key in keys}
     preservation = ['miou', 'iou_soil', 'iou_bedrock', 'iou_sand']
     accepted = all((deltas[k] is not None and deltas[k] >= 0 for k in preservation)) and deltas['iou_big_rock'] is not None and (deltas['iou_big_rock'] > 0)
-    return {'deltas': deltas, 'preserves_classes_and_improves_rock': accepted, 'exceeds_paper_13_percent': (candidate.get('iou_big_rock') or 0) > 0.13 if candidate.get('split') == 'm1' else None}
+    return {'deltas': deltas, 'preserves_classes_and_improves_rock': accepted, 'exceeds_paper_13_percent': (candidate.get('iou_big_rock') or 0) > 0.13 if candidate.get('split') == 'm1' and candidate.get('paper_comparable') is True else None, 'above_13_percent_reference': (candidate.get('iou_big_rock') or 0) > 0.13 if candidate.get('split') == 'm1' else None}

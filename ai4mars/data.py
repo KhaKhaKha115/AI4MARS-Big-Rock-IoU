@@ -1,5 +1,7 @@
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import io
 import json
 from pathlib import Path
 import random
@@ -50,7 +52,7 @@ def _observation_group(stem, clock_bin_seconds):
         return f'clock_bin_{int(match.group(1)) // clock_bin_seconds}'
     return f'unparsed_{stem}'
 
-def discover_records(dataset_root, clock_bin_seconds=3600):
+def discover_records(dataset_root, clock_bin_seconds=3600, workers=4, progress_path=None):
     root = find_navcam_root(dataset_root)
     image_folder = root / 'images' / 'edr'
     if not image_folder.is_dir():
@@ -71,34 +73,59 @@ def discover_records(dataset_root, clock_bin_seconds=3600):
         folders[f'm{level}'] = matches[0]
     records, decoded_hashes = ([], {})
     missing, empty = ([], [])
+    source_counts, source_ignored = ({}, defaultdict(int))
+    source_class_counts = defaultdict(lambda: np.zeros(4, dtype=np.int64))
+    tasks = []
     for split, folder in folders.items():
-        for mask_path in sorted(folder.rglob('*.png')):
+        mask_paths = sorted(folder.rglob('*.png'))
+        source_counts[split] = len(mask_paths)
+        for mask_path in mask_paths:
             key = _stem(mask_path)
             if key not in images:
                 missing.append(str(mask_path.relative_to(root)))
                 continue
-            mask = read_mask(mask_path)
-            valid = mask != IGNORE_INDEX
-            if not valid.any():
-                empty.append(str(mask_path.relative_to(root)))
-                continue
-            image_path = images[key]
-            if key not in decoded_hashes:
-                with Image.open(image_path) as image:
-                    rgb = image.convert('RGB')
-                    if rgb.size != (mask.shape[1], mask.shape[0]):
-                        raise ValueError(f'Image/mask size mismatch: {mask_path}')
-                    decoded_hashes[key] = hashlib.sha256(str(rgb.size).encode() + rgb.tobytes()).hexdigest()
-            else:
-                with Image.open(image_path) as image:
-                    if image.size != (mask.shape[1], mask.shape[0]):
-                        raise ValueError(f'Image/mask size mismatch: {mask_path}')
-            counts = np.bincount(mask[valid], minlength=4).tolist()
-            records.append({'id': key, 'source_split': split, 'image': image_path.relative_to(root).as_posix(), 'mask': mask_path.relative_to(root).as_posix(), 'height': int(mask.shape[0]), 'width': int(mask.shape[1]), 'counts': counts, 'image_sha256': decoded_hashes[key], 'mask_sha256': file_hash(mask_path), 'group': _observation_group(key, clock_bin_seconds)})
-            if len(records) % 500 == 0:
-                print(f'Audited {len(records):,} image/mask pairs...', flush=True)
+            tasks.append((split, key, mask_path))
     if missing:
         raise ValueError(f'{len(missing)} masks have no matching image; first examples: {missing[:5]}')
+
+    def inspect_pair(task):
+        split, key, mask_path = task
+        mask = read_mask(mask_path)
+        valid = mask != IGNORE_INDEX
+        ignored = int(mask.size - valid.sum())
+        if not valid.any():
+            return (split, None, ignored, str(mask_path.relative_to(root)))
+        image_path = images[key]
+        cached = decoded_hashes.get(key)
+        if cached is None:
+            raw = image_path.read_bytes()
+            with Image.open(io.BytesIO(raw)) as image:
+                rgb = image.convert('RGB')
+                shape = rgb.size
+                decoded = hashlib.sha256(str(shape).encode() + rgb.tobytes()).hexdigest()
+            cached = (decoded, hashlib.sha256(raw).hexdigest(), len(raw), shape)
+            decoded_hashes[key] = cached
+        if cached[3] != (mask.shape[1], mask.shape[0]):
+            raise ValueError(f'Image/mask size mismatch: {mask_path}')
+        counts = np.bincount(mask[valid], minlength=4).tolist()
+        row = {'id': key, 'source_split': split, 'image': image_path.relative_to(root).as_posix(), 'mask': mask_path.relative_to(root).as_posix(), 'height': int(mask.shape[0]), 'width': int(mask.shape[1]), 'counts': counts, 'ignored_pixels': ignored, 'image_sha256': cached[0], 'image_file_sha256': cached[1], 'image_bytes': cached[2], 'mask_sha256': file_hash(mask_path), 'group': _observation_group(key, clock_bin_seconds)}
+        return (split, row, ignored, None)
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        for checked, (split, row, ignored, excluded) in enumerate(executor.map(inspect_pair, tasks), 1):
+            source_ignored[split] += ignored
+            if excluded is not None:
+                empty.append(excluded)
+            else:
+                records.append(row)
+                source_class_counts[split] += np.array(row['counts'])
+            if checked % 500 == 0 or checked == len(tasks):
+                print(f'Audited {checked:,}/{len(tasks):,} image/mask pairs...', flush=True)
+                if progress_path is not None:
+                    progress = Path(progress_path)
+                    progress.parent.mkdir(parents=True, exist_ok=True)
+                    temporary = progress.with_name(progress.name + '.tmp')
+                    temporary.write_text(json.dumps({'checked_pairs': checked, 'total_pairs': len(tasks), 'usable_pairs': len(records)}), encoding='utf-8')
+                    temporary.replace(progress)
     for split in folders:
         if not any((r['source_split'] == split for r in records)):
             raise ValueError(f'No usable labeled examples in {split}')
@@ -127,15 +154,21 @@ def discover_records(dataset_root, clock_bin_seconds=3600):
     fallback = sum((r['group'].startswith('unparsed_') for r in records if r['source_split'] == 'pool'))
     if fallback:
         warnings.warn(f'{fallback} training filenames lack a parsed clock; inspect grouping before training')
-    return (root, records, {'empty_masks_excluded': empty, 'unparsed_training_groups': fallback, 'clock_bin_seconds': clock_bin_seconds, 'grouping_note': 'Filename spacecraft-clock bins are a leakage-reduction heuristic, not verified sols.'})
+    duplicates = defaultdict(set)
+    for row in records:
+        duplicates[row['image_sha256']].add(row['id'])
+    duplicate_groups = [sorted(ids) for ids in duplicates.values() if len(ids) > 1]
+    pool_clocks = {_observation_group(r['id'], clock_bin_seconds) for r in records if r['source_split'] == 'pool'}
+    expert_clocks = {_observation_group(r['id'], clock_bin_seconds) for r in records if r['source_split'] != 'pool'}
+    return (root, records, {'empty_masks_excluded': empty, 'unparsed_training_groups': fallback, 'source_image_count': len(images), 'source_mask_counts': source_counts, 'ignored_pixels_by_source': dict(source_ignored), 'class_pixels_by_source': {key: value.tolist() for key, value in source_class_counts.items()}, 'exact_duplicate_image_groups': duplicate_groups, 'exact_train_test_image_overlap': 0, 'train_expert_shared_clock_bins': len(pool_clocks & expert_clocks), 'missing_image_pairs': 0, 'clock_bin_seconds': clock_bin_seconds, 'grouping_note': 'Filename spacecraft-clock bins are a leakage-reduction heuristic, not verified sols.'})
 
-def prepare_manifests(dataset_root, output_dir='manifests/msl_navcam_seed42', seed=42, validation_fraction=0.1):
+def prepare_manifests(dataset_root, output_dir='manifests/msl_navcam_seed42', seed=42, validation_fraction=0.1, workers=4, progress_path=None):
     if not 0 < validation_fraction < 1:
         raise ValueError('validation_fraction must be between zero and one')
     destination = Path(output_dir)
     if destination.exists() and any(destination.iterdir()):
         raise FileExistsError(f'Manifests already exist: {destination}; load them or choose a new folder')
-    root, rows, audit = discover_records(dataset_root)
+    root, rows, audit = discover_records(dataset_root, workers=workers, progress_path=progress_path)
     pool = [r for r in rows if r['source_split'] == 'pool']
     groups = defaultdict(list)
     for row in pool:
@@ -162,12 +195,12 @@ def prepare_manifests(dataset_root, output_dir='manifests/msl_navcam_seed42', se
     summary = []
     for name, members in splits.items():
         text = ''.join((json.dumps(row, sort_keys=True) + '\n' for row in sorted(members, key=lambda r: r['id'])))
-        (destination / f'{name}.jsonl').write_text(text, encoding='utf-8')
+        (destination / f'{name}.jsonl').write_text(text, encoding='utf-8', newline='\n')
         fingerprints[name] = hashlib.sha256(text.encode()).hexdigest()
         counts = np.array([r['counts'] for r in members]).sum(0)
-        summary.append({'split': name, 'images': len(members), 'groups': len({r['group'] for r in members}), 'valid_pixels': int(counts.sum()), 'rock_fraction': float(counts[3] / counts.sum())})
-    metadata = {'seed': seed, 'requested_validation_fraction': validation_fraction, 'scope': 'MSL Navcam', 'label_ids': {'soil': 0, 'bedrock': 1, 'sand': 2, 'big_rock': 3, 'ignore': 255}, 'fingerprints': fingerprints, 'summary': summary, 'audit': audit, 'source': 'https://zenodo.org/records/15995036', 'paper_test_images_per_mask': 255, 'paper_inventory_matches': all((len(splits[f'm{i}']) == 255 for i in (1, 2, 3)))}
-    (destination / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+        summary.append({'split': name, 'images': len(members), 'groups': len({r['group'] for r in members}), 'valid_pixels': int(counts.sum()), 'rock_fraction': float(counts[3] / counts.sum()), 'class_pixels': dict(zip(('soil', 'bedrock', 'sand', 'big_rock'), counts.tolist())), 'ignored_pixels': sum((r['ignored_pixels'] for r in members))})
+    metadata = {'seed': seed, 'requested_validation_fraction': validation_fraction, 'scope': 'MSL Navcam', 'label_ids': {'soil': 0, 'bedrock': 1, 'sand': 2, 'big_rock': 3, 'ignore': 255}, 'fingerprints': fingerprints, 'summary': summary, 'audit': audit, 'source': 'https://zenodo.org/records/15995036', 'paper_test_images_per_mask': 255, 'paper_inventory_matches': all((audit['source_mask_counts'][f'm{i}'] == 255 for i in (1, 2, 3))), 'paper_inventory_note': 'Raw expert-mask file counts only; this does not establish image identity or metric equivalence.'}
+    (destination / 'metadata.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8', newline='\n')
     return (root, metadata)
 
 def load_records(manifest_dir, split):

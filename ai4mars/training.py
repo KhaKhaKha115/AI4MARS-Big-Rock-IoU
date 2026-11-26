@@ -308,5 +308,6 @@ def evaluate_run(run_dir, dataset_root, manifest_dir, split='validation', *, che
     evaluation_dir.mkdir(exist_ok=True)
     result = evaluate_model(model, make_loader(root, rows, config), device, config, keep_per_image=True, prediction_dir=evaluation_dir / f'{split}_{Path(checkpoint_name).stem}_predictions' if save_predictions else None)
     result.update(split=split, checkpoint=checkpoint_name, checkpoint_sha256=file_hash(folder / checkpoint_name), manifest_fingerprint=fingerprints[split], score_resolution='native_mask', images=len(rows))
+    result['paper_comparable'] = False
     write_json(evaluation_dir / f'{split}_{Path(checkpoint_name).stem}.json', result)
     return result

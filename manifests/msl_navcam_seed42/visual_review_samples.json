@@ -1,0 +1,223 @@
+{
+  "split": "train",
+  "seed": 42,
+  "selection": "high rock coverage, random rock examples, and random non-rock examples",
+  "samples": [
+    {
+      "id": "nlb_435765090edr_f0200764ncam00279m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        16149
+      ]
+    },
+    {
+      "id": "nlb_444726458edr_f0260208ncam00256m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        9545
+      ]
+    },
+    {
+      "id": "nlb_444991084edr_f0260366ncam00263m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        126820
+      ]
+    },
+    {
+      "id": "nlb_444991267edr_f0260366ncam00263m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        52039
+      ]
+    },
+    {
+      "id": "nlb_448628029edr_f0300740ncam00255m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        36108
+      ]
+    },
+    {
+      "id": "nlb_449252868edr_f0300786ncam00320m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        88388
+      ]
+    },
+    {
+      "id": "nlb_490361060edr_f0482224ncam00355m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        471453
+      ]
+    },
+    {
+      "id": "nlb_514231589edr_f0540412ncam00274m1",
+      "class_pixels": [
+        0,
+        0,
+        0,
+        24686
+      ]
+    },
+    {
+      "id": "nlb_421450254edr_f0060000ncam05794m1",
+      "class_pixels": [
+        0,
+        619906,
+        0,
+        211
+      ]
+    },
+    {
+      "id": "nlb_538567554edr_f0602256ncam00251m1",
+      "class_pixels": [
+        0,
+        588979,
+        82796,
+        477
+      ]
+    },
+    {
+      "id": "nlb_550817347edr_f0640252ncam07753m1",
+      "class_pixels": [
+        0,
+        59186,
+        2423,
+        1619
+      ]
+    },
+    {
+      "id": "nlb_529327796edr_f0581836ncam07753m1",
+      "class_pixels": [
+        0,
+        510314,
+        0,
+        673
+      ]
+    },
+    {
+      "id": "nlb_490189395edr_f0482200ncam07752m1",
+      "class_pixels": [
+        170139,
+        4043,
+        0,
+        425702
+      ]
+    },
+    {
+      "id": "nlb_490622514edr_f0482422ncam00283m1",
+      "class_pixels": [
+        503473,
+        0,
+        106719,
+        963
+      ]
+    },
+    {
+      "id": "nlb_421821018edr_f0060082ncam00364m1",
+      "class_pixels": [
+        0,
+        825656,
+        0,
+        251
+      ]
+    },
+    {
+      "id": "nlb_547162745edr_f0623188ncam00207m1",
+      "class_pixels": [
+        0,
+        217005,
+        293986,
+        1565
+      ]
+    },
+    {
+      "id": "nlb_493640778edr_f0491384ncam00249m1",
+      "class_pixels": [
+        0,
+        387963,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "nlb_557477983edr_f0652882ncam00295m1",
+      "class_pixels": [
+        0,
+        787814,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "nlb_507938231edr_f0521370ncam07753m1",
+      "class_pixels": [
+        0,
+        0,
+        479464,
+        0
+      ]
+    },
+    {
+      "id": "nlb_469142218edr_f0441432ncam00255m1",
+      "class_pixels": [
+        0,
+        272089,
+        159410,
+        0
+      ]
+    },
+    {
+      "id": "nlb_427948481edr_f0090366ncam00255m1",
+      "class_pixels": [
+        837150,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "nlb_569898433edr_f0672764ncam00312m1",
+      "class_pixels": [
+        177754,
+        347924,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "nlb_503234702edr_f0512004ncam00207m1",
+      "class_pixels": [
+        0,
+        397018,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "nlb_438777984edr_f0230890ncam00265m1",
+      "class_pixels": [
+        4089,
+        313905,
+        36204,
+        0
+      ]
+    }
+  ]
+}

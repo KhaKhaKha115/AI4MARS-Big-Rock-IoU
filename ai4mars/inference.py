@@ -121,7 +121,7 @@ def evaluate_rescue(run_dir, dataset_root, manifest_dir, rescue_config=None, mod
         single.update(prediction, target)
         details.append({'id': row['id'], **single.compute()})
         timing.append({'id': row['id'], **elapsed})
-    result = {**metric.compute(), 'per_image': details, 'timing': timing, 'rescue_config': asdict(rescue_config), 'mode': mode, 'split': split, 'images': len(records), 'score_resolution': 'native_mask', 'manifest_fingerprint': fingerprints[split], 'checkpoint': checkpoint_name, 'checkpoint_sha256': file_hash(folder / checkpoint_name), 'median_seconds': float(np.median([r['seconds'] for r in timing])), 'p95_seconds': float(np.quantile([r['seconds'] for r in timing], 0.95)), 'mean_selected_tiles': float(np.mean([r['selected_tiles'] for r in timing]))}
+    result = {**metric.compute(), 'per_image': details, 'timing': timing, 'rescue_config': asdict(rescue_config), 'mode': mode, 'split': split, 'images': len(records), 'score_resolution': 'native_mask', 'manifest_fingerprint': fingerprints[split], 'checkpoint': checkpoint_name, 'paper_comparable': False, 'checkpoint_sha256': file_hash(folder / checkpoint_name), 'median_seconds': float(np.median([r['seconds'] for r in timing])), 'p95_seconds': float(np.quantile([r['seconds'] for r in timing], 0.95)), 'mean_selected_tiles': float(np.mean([r['selected_tiles'] for r in timing]))}
     result['peak_gpu_gib'] = torch.cuda.max_memory_allocated() / 1024 ** 3 if device.type == 'cuda' else None
     key = hashlib.sha256(json.dumps(asdict(rescue_config), sort_keys=True).encode()).hexdigest()[:8]
     destination = folder / 'evaluation'
